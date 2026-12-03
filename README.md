@@ -18,11 +18,11 @@ This folder holds the part of the V5 training code that matches your lab work. N
 
 ## Files
 
-- `v5/model/embedding_head.py` (256 lines)
-- `v5/model/kegram.py` (113 lines)
-- `v5/model/head_ce.py` (62 lines)
+- `v5/model/embedding_head.py`
+- `v5/model/kegram.py`
+- `v5/model/head_ce.py`
 
-Tests that need only these files: 2:
+Released gates:
 - `tests/gates/test_embedding_head.py`
 - `tests/gates/test_embedding_head_parity.py`
 
@@ -46,10 +46,21 @@ Run on our side, inside this folder, CPU only (counts only): 2 test file(s): 2 p
 ## How to run the tests
 
 Paths that begin with a dollar sign inside the files (`$V5_LAB`, `$V5_BENCH`, `$V5_ROOT`, `$V5_PORTAL`, `$V5_SUPERTOK`, `$V5_EXPERIMENTS`, `$V5_NOTES`, `$HOME`) are PLACEHOLDERS for places on our own machines. Export the variable to your own location, or edit the line; code that reads an environment variable first (for example `V5_TOKENIZER`, `V5_CORPUS_V1`) needs no edit.
-Put this folder on the Python path and run a test from inside it:
+Run from the root of this checkout:
 
-    cd team04-ke2
-    PYTHONPATH=. python -m pytest -q tests/gates/<test file>   # or: PYTHONPATH=. python tests/gates/<test file>
+```sh
+PYTHONPATH=. OMP_NUM_THREADS=4 python -m pytest -q tests/gates
+PYTHONPATH=. OMP_NUM_THREADS=4 V5_LAB=/path/to/public/era-v5-lab python -m pytest -q tests/gates
+PYTHONPATH=. python tests/profile_kas.py
+```
+
+Without `V5_LAB`, the lab2048 parity gate skips. Point `V5_LAB` at a public
+lab checkout with the week2 harness, fixture, and p1536 raw-byte table.
+`V5_LAB_HARNESS` and `V5_TABLE` can override the default public paths.
+The CE gate tests the wrapper with a mock backend. The full CUDA/Triton
+and streaming loss implementations are outside this release.
+
+See [REVIEW.md](REVIEW.md) for the findings, CPU profile, and dtype audit.
 
 Most tests need torch (CPU is enough). GPU scripts under `tests/gpu/` need a CUDA GPU and triton 3.8. A test that imports a module outside this folder cannot run here; those are not included.
 If a file ran on our side but not on yours because of a placeholder path, tell us which line; do not guess a value.

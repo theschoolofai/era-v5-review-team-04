@@ -3,22 +3,22 @@
  "files": [
   {
    "file": "v5/model/embedding_head.py",
-   "lines": 256,
-   "sha256": "b12c6a20ef0554d8034e0eeaf0fd30eef1b9d18da97d5c56c0710e1accac1459",
+   "lines": 260,
+   "sha256": "842344966f6848b0876fc5c3d7751cd5fa96526e6c51bf24e4c968434632dada",
    "rewritten": true,
    "kind": "module"
   },
   {
    "file": "v5/model/kegram.py",
-   "lines": 113,
-   "sha256": "259c8be85966ed1f03b31a7cd7c00c327a54287e733f094ad547f2f438a4500c",
+   "lines": 126,
+   "sha256": "4d0a36e086abba9436e7d547fc57623b8a9a09a83422d783234a8444b652f03d",
    "rewritten": true,
    "kind": "module"
   },
   {
    "file": "v5/model/head_ce.py",
-   "lines": 62,
-   "sha256": "331295fa9fd9d80d7f80c778ff0346c0b9b2a295e9d0ef374534eda4cb8ad6e4",
+   "lines": 69,
+   "sha256": "5208db9035242b9cf8d0a5826576ee5756a15ff4be49513d3828dbc1f04304f9",
    "rewritten": true,
    "kind": "module"
   },
@@ -45,24 +45,52 @@
   },
   {
    "file": "tests/gates/test_embedding_head.py",
-   "lines": 71,
-   "sha256": "5f952e977e001a4c7a6ad40d2fa04b012a4e38c169916590ccfd9eefa5bfc42f",
+   "lines": 82,
+   "sha256": "ca4f1079acccb9216fb3a6f4ba5a44e3336d69d926b318622f57b5857356e17e",
    "rewritten": true,
    "kind": "test"
   },
   {
    "file": "tests/gates/test_embedding_head_parity.py",
-   "lines": 18,
-   "sha256": "606646afa2d1b851c9597ab3079e9b92f7f05e65428a973e4c9d265b52a248bf",
+   "lines": 51,
+   "sha256": "fdca67e1f7c8c472fe2b16e2a8d7fe7fb646042a0dae7d6b829417c16e4bfe08",
    "rewritten": true,
    "kind": "test"
   },
   {
    "file": "README.md",
-   "lines": 43,
-   "sha256": "f8e48c729e0d63c905276abd80256b85c97a064a4fb3db53d2238ed2fcbfbb07",
+   "lines": 69,
+   "sha256": "0665312f28e6a4887d171e41f3bddd679d52538d612de8873af01bd3fc636963",
    "rewritten": false,
    "kind": "readme"
+  },
+  {
+   "file": ".gitignore",
+   "lines": 3,
+   "sha256": "a51104264729e7b362ea8c739de0ada29ba6e4f6047580ec3a3fd330ad20fd47",
+   "rewritten": false,
+   "kind": "helper"
+  },
+  {
+   "file": "REVIEW.md",
+   "lines": 71,
+   "sha256": "26cd11778b0d2dd465f6d217e625104a0b275efc6af6447562566444f3384151",
+   "rewritten": false,
+   "kind": "readme"
+  },
+  {
+   "file": "tests/gates/test_review_edges.py",
+   "lines": 112,
+   "sha256": "db4687c61e62c74ddb16a2a35fe907c6fa1936d5926d3b22b71f2ed5701ac4a1",
+   "rewritten": false,
+   "kind": "test"
+  },
+  {
+   "file": "tests/profile_kas.py",
+   "lines": 50,
+   "sha256": "7407d7aabef505872afc5119b599868c6dcd2689629b6255c721486f62984c6d",
+   "rewritten": false,
+   "kind": "test"
   }
  ],
  "missing": []

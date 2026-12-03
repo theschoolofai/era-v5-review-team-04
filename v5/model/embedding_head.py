@@ -51,10 +51,11 @@ def onehot_codec(dtype=torch.float64):
 def checked_rows(rows, lengths):
     rows = torch.as_tensor(rows).clone()
     lengths = torch.as_tensor(lengths).clone()
-    if rows.dtype != torch.uint8 or lengths.is_floating_point() or lengths.dtype == torch.bool:
+    if (rows.dtype != torch.uint8 or lengths.is_floating_point()
+            or lengths.is_complex() or lengths.dtype == torch.bool):
         raise ValueError("KAS needs raw uint8 bytes and integer lengths")
     lengths = lengths.long()
-    if rows.ndim != 2 or rows.shape[1] > MAX_POS or lengths.shape != (len(rows),):
+    if rows.ndim != 2 or not len(rows) or rows.shape[1] > MAX_POS or lengths.shape != (len(rows),):
         raise ValueError(f"KAS requires a byte table with at most {MAX_POS} positions and one length per ID")
     if bool(((lengths <= 0) | (lengths > rows.shape[1])).any()):
         raise ValueError("KAS token lengths must be in [1, P] without truncation")
@@ -66,7 +67,7 @@ class KASCodec(nn.Module):
 
     def __init__(self, G: torch.Tensor, Phi: torch.Tensor):
         super().__init__()
-        if G.shape[0] != 256 or Phi.shape != (MAX_POS, MAX_POS):
+        if G.ndim != 2 or G.shape[0] != 256 or not G.shape[1] or Phi.shape != (MAX_POS, MAX_POS):
             raise ValueError("codec needs G [256, C] and Phi [32, 32]")
         self.register_buffer("G", G.detach().double().clone())
         self.register_buffer("Phi", Phi.detach().double().clone())
@@ -185,18 +186,21 @@ class KASHead(nn.Module):
         self.unigram = nn.Parameter(torch.zeros(V))
         self.tok_u = nn.Parameter(torch.randn(V, RANK) * (0.02 * RANK ** -0.5))
         self.tok_c = nn.Parameter(torch.randn(RANK, width) * width ** -0.5)
-        valid = torch.arange(rows.shape[1])[None, :] < lengths[:, None]
-        indices = torch.arange(rows.shape[1])[None, :] * 256 + rows.long()
+        positions = torch.arange(rows.shape[1], device=rows.device)
+        valid = positions[None, :] < lengths[:, None]
+        indices = positions[None, :] * 256 + rows.long()
         self.register_buffer("indices", indices[valid], persistent=False)
         self.register_buffer("offsets", F.pad(lengths.cumsum(0), (1, 0)), persistent=False)
         self.register_buffer("lengths", lengths, persistent=False)
         self.register_buffer("scales", lengths.double().rsqrt().repeat_interleave(lengths), persistent=False)
-        self._row_mask = None
+        self.register_buffer("_row_mask", None, persistent=False)
 
     def _apply(self, fn, recurse=True):
-        keep = self._buffers["scales"]
+        scales, row_mask = self.scales, self._row_mask
         super()._apply(fn, recurse=recurse)
-        self._buffers["scales"] = keep.to(device=self._buffers["scales"].device, dtype=torch.float64)   # S2: never bf16
+        self.scales = scales.to(device=self.scales.device, dtype=torch.float64)
+        if row_mask is not None:
+            self._row_mask = row_mask.to(device=self.tok_u.device)
         return self
 
     # ---- one dropout mask per optimizer step ------------------------------------------------------------
@@ -206,8 +210,8 @@ class KASHead(nn.Module):
             self._row_mask = None
             return
         keep = 1.0 - self.tok_dropout
-        mask = torch.rand((self.out_features, 1), generator=generator) < keep      # red-team H6: drawn on the CPU (the trainer's generator is a CPU generator; also device-independent for resume)
-        self._row_mask = (mask.to(self.tok_u.dtype) / keep).to(self.tok_u.device)
+        mask = torch.rand((self.out_features, 1), generator=generator, device="cpu", dtype=torch.float32) < keep
+        self._row_mask = (mask.float() / keep).to(self.tok_u.device)
 
     def end_step(self):
         self._row_mask = None
@@ -246,10 +250,10 @@ class KASHead(nn.Module):
 
 @torch.no_grad()
 def init_unigram_from_counts(head: KASHead, counts) -> None:
-    """lab initialize_unigram_: add one to every ID, normalise, log, subtract the vocabulary mean (float64), store fp32."""
+    """Add one, normalize and center the log probabilities in float64, then copy in the parameter dtype."""
     c = torch.as_tensor(counts, dtype=torch.float64)
-    if c.shape != (head.out_features,) or bool((c < 0).any()):
-        raise ValueError("counts must be one non-negative number per vocabulary ID")
+    if c.shape != (head.out_features,) or not bool((torch.isfinite(c) & (c >= 0)).all()):
+        raise ValueError("counts must be one finite, non-negative number per vocabulary ID")
     p = (c + 1.0) / (c + 1.0).sum()
     v = p.log()
-    head.unigram.copy_((v - v.mean()).to(torch.float32))
+    head.unigram.copy_(v - v.mean())

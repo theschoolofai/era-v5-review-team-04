@@ -8,7 +8,7 @@ W [C*L, d]. Cell table A_o[b, p] = sum_{c,q} G_o[b, c] Phi_o[p, q] W[c, q, :]  (
 optionally + C( U[hash2(x_{t-1}, x_t)] + U[hash3(x_{t-2}, x_{t-1}, x_t)] ). Gate (Engram): a = sigmoid(rn(h) . rn(Wk e) / sqrt(d)); increment = (1 / sqrt(2 N_l)) * s * a * rn(e),
 with rn = RMS-normalisation (fp32) and N_l the number of layers of the model.
 CHANGES vs the lab code: (1) built from the KAS byte table (rows, lengths) shared with KASInput, no `packed` object, no model.wte lookup; (2) DOCUMENT RESET: an offset
-whose token lies in a different document is masked (ctx.doc_ids), as in deltanet.py / gsa.py (the lab version read across document boundaries); (3) cells are computed in fp32
+whose history crosses a document boundary is masked (ctx.doc_ids), including each optional hash term; (3) cells are computed in fp32
 whatever the parameter dtype and cast once; (4) tokens longer than L bytes would be truncated: asserted against the table; (5) where the increment is added is decided by
 model.py (collapsed sublayer input of the chosen blocks; V4/lab added it to the block input of a single-stream model): this file only provides memory() and gate().
 INIT RULES (rule, source): G, Phi = codec (identity for onehot8192), repeated for each offset; W N(0, D^-1/2) (lab); Wk nn.Linear default (lab); s = ones (lab); hash table U
@@ -38,14 +38,18 @@ class KEGramTables(nn.Module):
 
     def __init__(self, rows: torch.Tensor, lengths: torch.Tensor, L: int = 32):
         super().__init__()
+        if (rows.ndim != 2 or rows.shape[0] == 0 or rows.dtype != torch.uint8
+                or lengths.shape != (len(rows),) or lengths.dtype == torch.bool
+                or lengths.is_floating_point() or lengths.is_complex()):
+            raise ValueError("KE-gram requires a nonempty uint8 byte table and integer lengths")
         V, P = rows.shape
-        if P > L or int(lengths.max()) > L:
-            raise ValueError("token longer than L bytes")
-        pos = torch.arange(L).view(1, L)
+        if P > L or bool(((lengths <= 0) | (lengths > P)).any()):
+            raise ValueError("KE-gram token lengths must be in [1, P], with P <= L")
+        pos = torch.arange(L, device=rows.device).view(1, L)
         valid = pos < lengths.view(V, 1)
         rowsL = F.pad(rows.long(), (0, L - P))
         self.register_buffer("cell", torch.where(valid, rowsL * L + pos, torch.zeros_like(rowsL)), persistent=False)
-        self.register_buffer("w", torch.where(valid, lengths.double().rsqrt().view(V, 1).expand(V, L), torch.zeros(V, L, dtype=torch.float64)).float(), persistent=False)
+        self.register_buffer("w", (lengths.double().rsqrt().view(V, 1) * valid).float(), persistent=False)
 
 
 def _keep_fp32_apply(self, fn, recurse=True):
@@ -61,6 +65,8 @@ KEGramTables._apply = _keep_fp32_apply
 class KEGram(nn.Module):
     def __init__(self, G0: torch.Tensor, Phi0: torch.Tensor, d_model: int, n_layer: int, n: int, hash_slots: int = 0, hash_rank: int = 32):
         super().__init__()
+        if n < 1 or n_layer < 1 or hash_slots < 0:
+            raise ValueError("n and n_layer must be positive and hash_slots nonnegative")
         self.n, self.L, self.C = n, Phi0.shape[0], G0.shape[1]
         self.G = nn.Parameter(G0.float().repeat(n, 1, 1))
         self.Phi = nn.Parameter(Phi0.float().repeat(n, 1, 1))
@@ -75,34 +81,41 @@ class KEGram(nn.Module):
         self.scale = 1.0 / math.sqrt(2 * n_layer)
 
     def cells(self) -> torch.Tensor:
-        Wr = self.W.float().view(self.C, self.L, -1)
-        H = torch.einsum("opq,cqm->ocpm", self.Phi.float(), Wr)
-        A = torch.einsum("obc,ocpm->obpm", self.G.float(), H)
+        with torch.autocast(device_type=self.W.device.type, enabled=False):
+            Wr = self.W.float().view(self.C, self.L, -1)
+            H = torch.einsum("opq,cqm->ocpm", self.Phi.float(), Wr)
+            A = torch.einsum("obc,ocpm->obpm", self.G.float(), H)
         return A.reshape(self.n * 256 * self.L, -1)
 
     def memory(self, ids: torch.Tensor, tables: KEGramTables, doc_ids: Optional[torch.Tensor] = None) -> torch.Tensor:
         B, T = ids.shape
         span = 256 * self.L
+        positions = torch.arange(T, device=ids.device).view(1, T)
+        history = positions
+        if doc_ids is not None:
+            if doc_ids.shape != ids.shape:
+                raise ValueError("doc_ids must have the same shape as ids")
+            starts = F.pad(doc_ids[:, 1:] != doc_ids[:, :-1], (1, 0), value=True)[:, :T]
+            history = positions - torch.where(starts, positions, 0).cummax(1).values
         bags, wts = [], []
         for o in range(self.n):
             src = F.pad(ids, (o, 0))[:, :T] if o else ids
             c, w = tables.cell[src], tables.w[src]                                      # (B, T, L)
             if o:
-                valid = (torch.arange(T, device=ids.device) >= o).view(1, T)
-                if doc_ids is not None:
-                    valid = valid & (F.pad(doc_ids, (o, 0), value=-1)[:, :T] == doc_ids)   # R04-style document reset
-                w = w * valid.unsqueeze(-1)
+                w = w * (history >= o).unsqueeze(-1)
             bags.append(c + o * span); wts.append(w)
-        bag = torch.cat(bags, -1).reshape(B * T, -1)
-        bw = torch.cat(wts, -1).reshape(B * T, -1)
+        bag = torch.cat(bags, -1).reshape(B * T, self.n * self.L)
+        bw = torch.cat(wts, -1).reshape_as(bag)
         with torch.autocast(device_type=ids.device.type, enabled=False):       # D12: the byte-cell memory is built in fp32 (embedding_bag needs weight and per-sample weights of one dtype)
-            e = F.embedding_bag(bag, self.cells().float(), per_sample_weights=bw.float(), mode="sum").view(B, T, -1)
+            e = F.embedding_bag(bag, self.cells(), per_sample_weights=bw, mode="sum").reshape(B, T, self.W.shape[1])
         if self.M:
             p1 = F.pad(ids, (1, 0))[:, :T]; p2 = F.pad(ids, (2, 0))[:, :T]
             M = self.M                                    # red-team L8: reduce modulo M before every product, so nothing overflows int64
             h2 = ((p1 % M) * (_P1 % M) + ids) % M
             h3 = ((((p2 % M) * (_P1 % M) + p1) % M) * (_P2 % M) + ids) % M + M
-            e = e + self.Cproj(self.U(h2) + self.U(h3))
+            bigram = self.U(h2) * (history >= 1).unsqueeze(-1)
+            trigram = self.U(h3) * (history >= 2).unsqueeze(-1)
+            e = e + self.Cproj(bigram + trigram)
         return e
 
     def gate(self, h: torch.Tensor, e: torch.Tensor) -> torch.Tensor:
