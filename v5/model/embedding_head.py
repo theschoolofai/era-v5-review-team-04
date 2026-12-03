@@ -148,7 +148,8 @@ class KASInput(nn.Module):
         rows, lengths = self.rows[flat], self.lengths[flat]
         C, L = self.codec.C, MAX_POS
         with torch.autocast(device_type=ids.device.type, enabled=False):
-            w = self.projection.weight.float() if self.projection.weight.dtype == torch.bfloat16 else self.projection.weight
+            w = self.projection.weight                                       # Team 4 review: fp16 weights computed the lookup in fp16
+            w = w.float() if w.dtype in (torch.bfloat16, torch.float16) else w
             rotated = torch.einsum("pk,dck->pcd", self.codec.Phi.to(w.dtype), w.reshape(-1, C, L))
             lookup = torch.einsum("bc,pcd->pbd", self.codec.G.to(w.dtype), rotated).reshape(L * 256, -1)
             valid = torch.arange(rows.shape[1], device=ids.device)[None, :] < lengths[:, None]

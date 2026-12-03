@@ -62,6 +62,8 @@ class KEGram(nn.Module):
     def __init__(self, G0: torch.Tensor, Phi0: torch.Tensor, d_model: int, n_layer: int, n: int, hash_slots: int = 0, hash_rank: int = 32):
         super().__init__()
         self.n, self.L, self.C = n, Phi0.shape[0], G0.shape[1]
+        if G0.ndim != 2 or G0.shape[0] != 256 or Phi0.shape != (self.L, self.L):     # Team 4 review: cells() indexes 256 byte rows; a
+            raise ValueError("KE-gram needs G0 [256, C] and a square Phi0 [L, L]")     # G0 of another row count reshaped silently
         self.G = nn.Parameter(G0.float().repeat(n, 1, 1))
         self.Phi = nn.Parameter(Phi0.float().repeat(n, 1, 1))
         D = self.C * self.L
@@ -82,6 +84,8 @@ class KEGram(nn.Module):
 
     def memory(self, ids: torch.Tensor, tables: KEGramTables, doc_ids: Optional[torch.Tensor] = None) -> torch.Tensor:
         B, T = ids.shape
+        if tables.cell.shape[1] != self.L:                                           # Team 4 review: a table built with another L
+            raise ValueError(f"KEGramTables has L={tables.cell.shape[1]}, this KEGram has L={self.L}")   # indexed the wrong cells
         span = 256 * self.L
         bags, wts = [], []
         for o in range(self.n):

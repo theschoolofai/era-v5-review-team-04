@@ -17,9 +17,12 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-# In the full model this comes from v5.model.norms: eps of the parameter-free rms_norm, process-global, None = F.rms_norm default (the dtype eps).
-# Standalone here, so the file runs without the rest of the model.
-RN_EPS = [None]
+# eps of the parameter-free rms_norm, process-global, None = F.rms_norm default (the dtype eps). Team 4 review: shared with v5.model.norms when the
+# package is present (so norms.set_rn_eps() reaches layer attention too); the standalone fallback keeps the file runnable on its own.
+try:
+    from v5.model.norms import RN_EPS
+except ImportError:                                                   # standalone copy without the package
+    RN_EPS = [None]
 
 
 def rn(t: torch.Tensor) -> torch.Tensor:
