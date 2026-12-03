@@ -1,0 +1,646 @@
+{
+ "what": "KAS head CPU profile, onehot8192, full p1536 vocabulary",
+ "table": "raw_table_P32.npz",
+ "table_sha256": "e19a6cae8a6e9e5f74c47748f459df4b156bb61b8cec2af485b439c7132a39b0",
+ "torch": "2.14.1+cpu",
+ "python": "3.13.5",
+ "device": "cpu",
+ "threads": 4,
+ "repeats": 3,
+ "width": 512,
+ "command": "V5_KAS_TABLE=<lab>/teams/04-ke2/results/tables/p1536-s0/raw_table_P32.npz PYTHONPATH=. python tests/profile_kas_head.py --width 512 --positions 256,1024 --threads 4 --repeats 3",
+ "cases": [
+  {
+   "case": "head_train",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 700.84,
+   "min_ms": 695.28,
+   "max_ms": 703.21,
+   "peak_extra_mib": 603.9,
+   "profiled_self_ms": 793.69,
+   "top_ops": [
+    {
+     "op": "aten::_embedding_bag_dense_backward",
+     "self_ms": 149.96,
+     "share": 0.189
+    },
+    {
+     "op": "aten::mul",
+     "self_ms": 142.41,
+     "share": 0.179
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 128.03,
+     "share": 0.161
+    },
+    {
+     "op": "aten::add",
+     "self_ms": 98.98,
+     "share": 0.125
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 79.54,
+     "share": 0.1
+    },
+    {
+     "op": "aten::_embedding_bag",
+     "self_ms": 48.53,
+     "share": 0.061
+    }
+   ]
+  },
+  {
+   "case": "fold_train",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 962.76,
+   "min_ms": 926.86,
+   "max_ms": 964.51,
+   "peak_extra_mib": 773.2,
+   "profiled_self_ms": 883.6,
+   "top_ops": [
+    {
+     "op": "aten::mm",
+     "self_ms": 237.66,
+     "share": 0.269
+    },
+    {
+     "op": "aten::_embedding_bag_dense_backward",
+     "self_ms": 216.64,
+     "share": 0.245
+    },
+    {
+     "op": "aten::addmm",
+     "self_ms": 120.2,
+     "share": 0.136
+    },
+    {
+     "op": "aten::_embedding_bag",
+     "self_ms": 99.57,
+     "share": 0.113
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 49.64,
+     "share": 0.056
+    },
+    {
+     "op": "aten::sort",
+     "self_ms": 28.97,
+     "share": 0.033
+    }
+   ]
+  },
+  {
+   "case": "head_eval",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 144.73,
+   "min_ms": 143.84,
+   "max_ms": 177.33,
+   "peak_extra_mib": 486.6,
+   "profiled_self_ms": 150.43,
+   "top_ops": [
+    {
+     "op": "aten::add",
+     "self_ms": 60.17,
+     "share": 0.4
+    },
+    {
+     "op": "aten::_embedding_bag_forward_only",
+     "self_ms": 47.27,
+     "share": 0.314
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 26.34,
+     "share": 0.175
+    },
+    {
+     "op": "aten::mul",
+     "self_ms": 10.89,
+     "share": 0.072
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 3.2,
+     "share": 0.021
+    },
+    {
+     "op": "aten::bmm",
+     "self_ms": 2.02,
+     "share": 0.013
+    }
+   ]
+  },
+  {
+   "case": "fold_build",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 166.12,
+   "min_ms": 161.19,
+   "max_ms": 177.69,
+   "peak_extra_mib": 499.9,
+   "profiled_self_ms": 202.91,
+   "top_ops": [
+    {
+     "op": "aten::_embedding_bag_forward_only",
+     "self_ms": 99.08,
+     "share": 0.488
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 34.6,
+     "share": 0.171
+    },
+    {
+     "op": "aten::einsum",
+     "self_ms": 30.81,
+     "share": 0.152
+    },
+    {
+     "op": "aten::addmm",
+     "self_ms": 30.22,
+     "share": 0.149
+    },
+    {
+     "op": "aten::bmm",
+     "self_ms": 4.59,
+     "share": 0.023
+    },
+    {
+     "op": "aten::index_select",
+     "self_ms": 0.89,
+     "share": 0.004
+    }
+   ]
+  },
+  {
+   "case": "fold_eval",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 93.94,
+   "min_ms": 90.22,
+   "max_ms": 108.03,
+   "peak_extra_mib": 0.0,
+   "profiled_self_ms": 93.43,
+   "top_ops": [
+    {
+     "op": "aten::addmm",
+     "self_ms": 85.47,
+     "share": 0.915
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 7.92,
+     "share": 0.085
+    },
+    {
+     "op": "aten::linear",
+     "self_ms": 0.01,
+     "share": 0.0
+    },
+    {
+     "op": "aten::t",
+     "self_ms": 0.01,
+     "share": 0.0
+    },
+    {
+     "op": "aten::as_strided",
+     "self_ms": 0.01,
+     "share": 0.0
+    },
+    {
+     "op": "aten::transpose",
+     "self_ms": 0.0,
+     "share": 0.0
+    }
+   ]
+  },
+  {
+   "case": "identity",
+   "width": 512,
+   "positions": 256,
+   "einsum_ms": 2.243,
+   "transpose_ms": 0.138,
+   "bitwise_equal": true
+  },
+  {
+   "case": "head_train_fewer",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 701.34,
+   "min_ms": 701.0,
+   "max_ms": 717.85,
+   "peak_extra_mib": 635.1,
+   "profiled_self_ms": 715.66,
+   "top_ops": [
+    {
+     "op": "aten::_embedding_bag_dense_backward",
+     "self_ms": 155.54,
+     "share": 0.217
+    },
+    {
+     "op": "aten::mul",
+     "self_ms": 120.71,
+     "share": 0.169
+    },
+    {
+     "op": "aten::addcmul_",
+     "self_ms": 109.93,
+     "share": 0.154
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 64.56,
+     "share": 0.09
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 61.75,
+     "share": 0.086
+    },
+    {
+     "op": "aten::_embedding_bag",
+     "self_ms": 48.53,
+     "share": 0.068
+    }
+   ]
+  },
+  {
+   "case": "head_eval_fewer",
+   "width": 512,
+   "positions": 256,
+   "median_ms": 191.15,
+   "min_ms": 190.4,
+   "max_ms": 205.07,
+   "peak_extra_mib": 221.8,
+   "profiled_self_ms": 184.76,
+   "top_ops": [
+    {
+     "op": "aten::addcmul_",
+     "self_ms": 98.01,
+     "share": 0.53
+    },
+    {
+     "op": "aten::_embedding_bag_forward_only",
+     "self_ms": 47.97,
+     "share": 0.26
+    },
+    {
+     "op": "aten::addmm",
+     "self_ms": 20.15,
+     "share": 0.109
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 11.37,
+     "share": 0.062
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 4.34,
+     "share": 0.024
+    },
+    {
+     "op": "aten::bmm",
+     "self_ms": 2.29,
+     "share": 0.012
+    }
+   ]
+  },
+  {
+   "case": "fewer_parity",
+   "width": 512,
+   "positions": 256,
+   "logits_rel": 1.157904341353905e-07,
+   "grad_rel": {
+    "W_out": 2.6977790372209335e-07,
+    "beta": 1.982606441183311e-06,
+    "unigram": 5.960841799616288e-08,
+    "tok_u": 4.916459519838898e-08,
+    "tok_c": 1.485787109093126e-07,
+    "h": 2.1160393667963798e-07
+   }
+  },
+  {
+   "case": "head_train",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 3129.1,
+   "min_ms": 3111.14,
+   "max_ms": 3142.28,
+   "peak_extra_mib": 2139.3,
+   "profiled_self_ms": 3097.98,
+   "top_ops": [
+    {
+     "op": "aten::mul",
+     "self_ms": 684.35,
+     "share": 0.221
+    },
+    {
+     "op": "aten::add",
+     "self_ms": 611.47,
+     "share": 0.197
+    },
+    {
+     "op": "aten::_embedding_bag_dense_backward",
+     "self_ms": 416.73,
+     "share": 0.135
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 412.62,
+     "share": 0.133
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 302.01,
+     "share": 0.097
+    },
+    {
+     "op": "aten::_embedding_bag",
+     "self_ms": 204.29,
+     "share": 0.066
+    }
+   ]
+  },
+  {
+   "case": "fold_train",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 1949.57,
+   "min_ms": 1929.41,
+   "max_ms": 1950.04,
+   "peak_extra_mib": 1833.2,
+   "profiled_self_ms": 1920.96,
+   "top_ops": [
+    {
+     "op": "aten::mm",
+     "self_ms": 711.14,
+     "share": 0.37
+    },
+    {
+     "op": "aten::addmm",
+     "self_ms": 369.36,
+     "share": 0.192
+    },
+    {
+     "op": "aten::_embedding_bag_dense_backward",
+     "self_ms": 240.52,
+     "share": 0.125
+    },
+    {
+     "op": "aten::_embedding_bag",
+     "self_ms": 107.47,
+     "share": 0.056
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 91.76,
+     "share": 0.048
+    },
+    {
+     "op": "aten::_log_softmax_backward_data",
+     "self_ms": 88.37,
+     "share": 0.046
+    }
+   ]
+  },
+  {
+   "case": "head_eval",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 1048.5,
+   "min_ms": 1039.58,
+   "max_ms": 1056.79,
+   "peak_extra_mib": 2086.2,
+   "profiled_self_ms": 1087.4,
+   "top_ops": [
+    {
+     "op": "aten::add",
+     "self_ms": 620.18,
+     "share": 0.57
+    },
+    {
+     "op": "aten::_embedding_bag_forward_only",
+     "self_ms": 207.74,
+     "share": 0.191
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 99.81,
+     "share": 0.092
+    },
+    {
+     "op": "aten::mul",
+     "self_ms": 67.26,
+     "share": 0.062
+    },
+    {
+     "op": "aten::einsum",
+     "self_ms": 60.73,
+     "share": 0.056
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 20.56,
+     "share": 0.019
+    }
+   ]
+  },
+  {
+   "case": "fold_build",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 163.79,
+   "min_ms": 159.29,
+   "max_ms": 164.79,
+   "peak_extra_mib": 500.8,
+   "profiled_self_ms": 205.22,
+   "top_ops": [
+    {
+     "op": "aten::_embedding_bag_forward_only",
+     "self_ms": 100.55,
+     "share": 0.49
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 35.31,
+     "share": 0.172
+    },
+    {
+     "op": "aten::einsum",
+     "self_ms": 32.14,
+     "share": 0.157
+    },
+    {
+     "op": "aten::addmm",
+     "self_ms": 28.47,
+     "share": 0.139
+    },
+    {
+     "op": "aten::bmm",
+     "self_ms": 4.85,
+     "share": 0.024
+    },
+    {
+     "op": "aten::index_select",
+     "self_ms": 1.08,
+     "share": 0.005
+    }
+   ]
+  },
+  {
+   "case": "fold_eval",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 399.55,
+   "min_ms": 380.11,
+   "max_ms": 405.12,
+   "peak_extra_mib": 485.3,
+   "profiled_self_ms": 369.59,
+   "top_ops": [
+    {
+     "op": "aten::addmm",
+     "self_ms": 327.33,
+     "share": 0.886
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 42.22,
+     "share": 0.114
+    },
+    {
+     "op": "aten::linear",
+     "self_ms": 0.01,
+     "share": 0.0
+    },
+    {
+     "op": "aten::t",
+     "self_ms": 0.01,
+     "share": 0.0
+    },
+    {
+     "op": "aten::as_strided",
+     "self_ms": 0.01,
+     "share": 0.0
+    },
+    {
+     "op": "aten::to",
+     "self_ms": 0.0,
+     "share": 0.0
+    }
+   ]
+  },
+  {
+   "case": "identity",
+   "width": 512,
+   "positions": 1024,
+   "einsum_ms": 15.2,
+   "transpose_ms": 4.008,
+   "bitwise_equal": true
+  },
+  {
+   "case": "head_train_fewer",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 2943.75,
+   "min_ms": 2925.26,
+   "max_ms": 2956.06,
+   "peak_extra_mib": 2540.7,
+   "profiled_self_ms": 2938.15,
+   "top_ops": [
+    {
+     "op": "aten::mul",
+     "self_ms": 665.09,
+     "share": 0.226
+    },
+    {
+     "op": "aten::addcmul_",
+     "self_ms": 531.39,
+     "share": 0.181
+    },
+    {
+     "op": "aten::_embedding_bag_dense_backward",
+     "self_ms": 408.87,
+     "share": 0.139
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 341.67,
+     "share": 0.116
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 240.79,
+     "share": 0.082
+    },
+    {
+     "op": "aten::_embedding_bag",
+     "self_ms": 209.34,
+     "share": 0.071
+    }
+   ]
+  },
+  {
+   "case": "head_eval_fewer",
+   "width": 512,
+   "positions": 1024,
+   "median_ms": 942.85,
+   "min_ms": 929.46,
+   "max_ms": 944.9,
+   "peak_extra_mib": 1062.0,
+   "profiled_self_ms": 970.28,
+   "top_ops": [
+    {
+     "op": "aten::addcmul_",
+     "self_ms": 533.84,
+     "share": 0.55
+    },
+    {
+     "op": "aten::_embedding_bag_forward_only",
+     "self_ms": 197.95,
+     "share": 0.204
+    },
+    {
+     "op": "aten::addmm",
+     "self_ms": 82.45,
+     "share": 0.085
+    },
+    {
+     "op": "aten::einsum",
+     "self_ms": 64.76,
+     "share": 0.067
+    },
+    {
+     "op": "aten::copy_",
+     "self_ms": 61.02,
+     "share": 0.063
+    },
+    {
+     "op": "aten::mm",
+     "self_ms": 20.75,
+     "share": 0.021
+    }
+   ]
+  },
+  {
+   "case": "fewer_parity",
+   "width": 512,
+   "positions": 1024,
+   "logits_rel": 1.076025969241152e-07,
+   "grad_rel": {
+    "W_out": 2.191897851247466e-07,
+    "beta": 2.279755419548571e-06,
+    "unigram": 2.982563219603028e-08,
+    "tok_u": 4.311660627467348e-08,
+    "tok_c": 1.55008350816553e-07,
+    "h": 2.1639055849661238e-07
+   }
+  }
+ ]
+}
