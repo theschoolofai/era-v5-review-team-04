@@ -86,7 +86,9 @@ class KEGram(nn.Module):
         bags, wts = [], []
         for o in range(self.n):
             src = F.pad(ids, (o, 0))[:, :T] if o else ids
-            c, w = tables.cell[src], tables.w[src]                                      # (B, T, L)
+            flat = src.reshape(-1)                                                      # Team 4 review: index_select, so a negative
+            c = tables.cell.index_select(0, flat).view(B, T, -1)                         # id raises instead of wrapping to V - k
+            w = tables.w.index_select(0, flat).view(B, T, -1)                            # (B, T, L)
             if o:
                 valid = (torch.arange(T, device=ids.device) >= o).view(1, T)
                 if doc_ids is not None:
