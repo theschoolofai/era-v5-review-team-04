@@ -112,6 +112,21 @@ class KAS(nn.Module):
         self.codec = codec if codec is not None else KASCodec.onehot8192()
         self.input = KASInput(rows, lengths, width, self.codec, input_residual=input_residual, residual_mult=residual_mult, residual_w1_std=residual_w1_std)
         self.head = KASHead(rows, lengths, width, self.codec, tok_dropout=tok_dropout, w_out_std=w_out_std)
+        self.register_load_state_dict_post_hook(_check_byte_tables)
+
+
+
+def _check_byte_tables(model: "KAS", incompatible_keys) -> None:
+    """Team 4 review: the checkpoint carries the input's byte table (input.rows, input.lengths, as in the lab) but not the head's,
+    which is rebuilt from the constructor table (non-persistent buffers). A checkpoint loaded into a KAS built from another table of
+    the same shape would leave the input and the head reading different bytes with "All keys matched". Checked once per load."""
+    inp, head = model.input, model.head
+    rows, lengths = inp.rows.to(head.indices.device), inp.lengths.to(head.lengths.device)
+    positions = torch.arange(rows.shape[1], device=rows.device)
+    indices = (positions[None, :] * 256 + rows.long())[positions[None, :] < lengths[:, None]]
+    if not (torch.equal(lengths, head.lengths) and torch.equal(indices, head.indices)):
+        raise RuntimeError("KAS byte table mismatch: the loaded input.rows / input.lengths differ from the table the head was built "
+                           "from. Build KAS from the checkpoint's byte table.")
 
 
 class KASInput(nn.Module):
@@ -145,7 +160,8 @@ class KASInput(nn.Module):
     def forward(self, ids):
         shape = ids.shape
         flat = ids.reshape(-1)
-        rows, lengths = self.rows[flat], self.lengths[flat]
+        # Team 4 review: index_select, not rows[flat], so a negative id raises (as nn.Embedding does) instead of wrapping to V - k.
+        rows, lengths = self.rows.index_select(0, flat), self.lengths.index_select(0, flat)
         C, L = self.codec.C, MAX_POS
         with torch.autocast(device_type=ids.device.type, enabled=False):
             w = self.projection.weight.float() if self.projection.weight.dtype == torch.bfloat16 else self.projection.weight
