@@ -107,10 +107,13 @@ class KAS(nn.Module):
     """Owns the codec ONCE (state_dict holds G and Phi once, .to(device) moves them) and builds input and head that use it."""
 
     def __init__(self, rows, lengths, width: int, codec: KASCodec | None = None, tok_dropout: float = 0.05,
-                 w_out_std: float | None = None, input_residual: bool = False, residual_mult: int = 2, residual_w1_std: float | None = None):
+                 w_out_std: float | None = None, input_residual: bool = False, residual_mult: int = 2, residual_w1_std: float | None = None,
+                 input_onehot_fastpath: bool = False):
         super().__init__()
         self.codec = codec if codec is not None else KASCodec.onehot8192()
-        self.input = KASInput(rows, lengths, width, self.codec, input_residual=input_residual, residual_mult=residual_mult, residual_w1_std=residual_w1_std)
+        self.input = KASInput(rows, lengths, width, self.codec, input_residual=input_residual,
+                              residual_mult=residual_mult, residual_w1_std=residual_w1_std,
+                              onehot_fastpath=input_onehot_fastpath)
         self.head = KASHead(rows, lengths, width, self.codec, tok_dropout=tok_dropout, w_out_std=w_out_std)
 
 
@@ -118,12 +121,15 @@ class KASInput(nn.Module):
     """ids -> embedding [.., width] = codes(ids) @ projection^T, evaluated through a byte lookup table
     (never materialises token x D codes)."""
 
-    def __init__(self, rows, lengths, width: int, codec: KASCodec, input_residual: bool = False, residual_mult: int = 2, residual_w1_std: float | None = None):
+    def __init__(self, rows, lengths, width: int, codec: KASCodec, input_residual: bool = False,
+                 residual_mult: int = 2, residual_w1_std: float | None = None, *, onehot_fastpath: bool = False):
         super().__init__()
         rows, lengths = checked_rows(rows, lengths)
         self.register_buffer("rows", rows)
         self.register_buffer("lengths", lengths)
         object.__setattr__(self, "codec", codec)            # the model owns the codec once
+        self.onehot_fastpath = onehot_fastpath
+        self._identity_cache = None
         self.D = codec.D
         self.projection = nn.Linear(self.D, width, bias=False)
         nn.init.normal_(self.projection.weight, std=self.D ** -0.5)
@@ -142,6 +148,24 @@ class KASInput(nn.Module):
                 self.res_w1.weight.copy_(torch.randn(self.res_w1.weight.shape, generator=_g) * (residual_w1_std if residual_w1_std is not None else width ** -0.5))
             nn.init.zeros_(self.res_w2.weight)
 
+    def _use_onehot_lookup(self) -> bool:
+        """Check identity buffers once per version. Compilation uses the general path."""
+        if not self.onehot_fastpath or torch.compiler.is_compiling():
+            return False
+        g, phi = self.codec.G, self.codec.Phi
+        if g.shape != (256, 256) or phi.shape != (MAX_POS, MAX_POS):
+            return False
+        if g.is_inference() or phi.is_inference():
+            return False  # These tensors have no mutation version to invalidate the cache.
+        versions = (g._version, phi._version)
+        cached = self._identity_cache
+        if cached is not None and cached[0] is g and cached[1] is phi and cached[2] == versions:
+            return cached[3]
+        identity = (torch.equal(g, torch.eye(256, device=g.device, dtype=g.dtype))
+                    and torch.equal(phi, torch.eye(MAX_POS, device=phi.device, dtype=phi.dtype)))
+        self._identity_cache = (g, phi, versions, identity)
+        return identity
+
     def forward(self, ids):
         shape = ids.shape
         flat = ids.reshape(-1)
@@ -149,10 +173,15 @@ class KASInput(nn.Module):
         C, L = self.codec.C, MAX_POS
         with torch.autocast(device_type=ids.device.type, enabled=False):
             w = self.projection.weight.float() if self.projection.weight.dtype == torch.bfloat16 else self.projection.weight
-            rotated = torch.einsum("pk,dck->pcd", self.codec.Phi.to(w.dtype), w.reshape(-1, C, L))
-            lookup = torch.einsum("bc,pcd->pbd", self.codec.G.to(w.dtype), rotated).reshape(L * 256, -1)
-            valid = torch.arange(rows.shape[1], device=ids.device)[None, :] < lengths[:, None]
-            indices = (torch.arange(rows.shape[1], device=ids.device)[None, :] * 256 + rows.long())[valid]
+            positions = torch.arange(rows.shape[1], device=ids.device)[None, :]
+            valid = positions < lengths[:, None]
+            if self._use_onehot_lookup():
+                # Keep the reference's position-major bag rows and indices, including gradient reduction order.
+                lookup = w.reshape(-1, C, L).permute(2, 1, 0).contiguous().view(L * 256, -1)
+            else:
+                rotated = torch.einsum("pk,dck->pcd", self.codec.Phi.to(w.dtype), w.reshape(-1, C, L))
+                lookup = torch.einsum("bc,pcd->pbd", self.codec.G.to(w.dtype), rotated).reshape(L * 256, -1)
+            indices = (positions * 256 + rows.long())[valid]
             offsets = F.pad(lengths.cumsum(0), (1, 0))
             scales = lengths.to(w.dtype).rsqrt().repeat_interleave(lengths)
             out = F.embedding_bag(indices, lookup, offsets, mode="sum", per_sample_weights=scales,

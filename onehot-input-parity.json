@@ -1,0 +1,21 @@
+{
+  "tokens": 1024,
+  "width": 512,
+  "vocab": 131072,
+  "seed": 432,
+  "device": "CPU",
+  "comparisons": [
+    {
+      "dtype": "torch.float32",
+      "output_bitwise": true,
+      "grad_bitwise": true,
+      "gradient_max_abs": 0.0
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "output_bitwise": true,
+      "grad_bitwise": true,
+      "gradient_max_abs": 0.0
+    }
+  ]
+}
