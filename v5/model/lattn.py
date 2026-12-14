@@ -32,6 +32,14 @@ def rn_slices(t: torch.Tensor, n_heads: int) -> torch.Tensor:
 
 
 def lattn_mix(x: torch.Tensor, deltas: Sequence[torch.Tensor], n_heads: int = 1, per_slice_norm: bool = False) -> torch.Tensor:
+    """x [B,T,d] block input; deltas: list of k tensors [B,T,d]. Returns mix [B,T,d] (before rn and alpha). Runs with autocast off (era-v5-lab #1959): under
+    bf16 autocast the score einsum is a matmul that autocast casts to bf16, so the fp32 casts below would not keep the depth logits in fp32. Without autocast
+    nothing changes, at any input dtype."""
+    with torch.autocast(device_type=x.device.type, enabled=False):
+        return _lattn_mix(x, deltas, n_heads, per_slice_norm)
+
+
+def _lattn_mix(x: torch.Tensor, deltas: Sequence[torch.Tensor], n_heads: int = 1, per_slice_norm: bool = False) -> torch.Tensor:
     """x [B,T,d] block input; deltas: list of k tensors [B,T,d]. Returns mix [B,T,d] (before rn and alpha). per_slice_norm (R10): query and keys are RMS-normalised per head slice
     instead of over the full width (default False = lab behaviour; only differs for n_heads > 1)."""
     K = torch.stack(list(deltas), dim=2)                                  # (B,T,k,d)
